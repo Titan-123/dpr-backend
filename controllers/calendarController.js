@@ -1,54 +1,82 @@
-const DayEntry = require('../models/DayEntry');
-const Goal = require('../models/Goal');
-const moment = require('moment');
+// Demo version with mock calendar data
+const mockCalendarData = {
+  "2024-12-16": {
+    date: "2024-12-16",
+    completed: 3,
+    total: 3,
+    completionRate: 100,
+    targets: [
+      { id: "1", title: "Write 500 words", completed: true, category: "Creative" },
+      { id: "2", title: "Study for 2 hours", completed: true, category: "Learning" },
+      { id: "3", title: "Exercise 30 minutes", completed: true, category: "Health" }
+    ],
+    reflection: "Amazing day! Felt so productive and energized. The morning routine really helped set the tone.",
+    mood: "excellent",
+    highlights: ["Finished a short story", "Had a breakthrough in JavaScript concepts", "Great workout session"],
+    motivationalMessage: "🌟 You're absolutely crushing it today! This energy is contagious!"
+  },
+  "2024-12-15": {
+    date: "2024-12-15", 
+    completed: 2,
+    total: 3,
+    completionRate: 67,
+    targets: [
+      { id: "1", title: "Write 500 words", completed: true, category: "Creative" },
+      { id: "2", title: "Study for 2 hours", completed: false, category: "Learning" },
+      { id: "3", title: "Exercise 30 minutes", completed: true, category: "Health" }
+    ],
+    reflection: "Good day overall. Missed study time because of an unexpected meeting, but still proud of what I accomplished.",
+    mood: "good",
+    highlights: ["Productive writing session"],
+    motivationalMessage: "👍 Solid work today! You're making meaningful progress!"
+  },
+  "2024-12-14": {
+    date: "2024-12-14",
+    completed: 1,
+    total: 3, 
+    completionRate: 33,
+    targets: [
+      { id: "1", title: "Write 500 words", completed: false, category: "Creative" },
+      { id: "2", title: "Study for 2 hours", completed: false, category: "Learning" },
+      { id: "3", title: "Exercise 30 minutes", completed: true, category: "Health" }
+    ],
+    reflection: "Tough day. Felt overwhelmed but at least managed to get some exercise. Tomorrow is a fresh start.",
+    mood: "difficult",
+    highlights: ["Went for a walk in nature"],
+    motivationalMessage: "🤗 Tough days are part of the journey. You're not alone in this!"
+  },
+  "2024-12-13": {
+    date: "2024-12-13",
+    completed: 3,
+    total: 3,
+    completionRate: 100,
+    targets: [
+      { id: "1", title: "Write 500 words", completed: true, category: "Creative" },
+      { id: "2", title: "Study for 2 hours", completed: true, category: "Learning" },
+      { id: "3", title: "Exercise 30 minutes", completed: true, category: "Health" }
+    ],
+    mood: "excellent",
+    highlights: ["Perfect completion day", "Felt very motivated"],
+    motivationalMessage: "💎 Incredible! You turned a challenging day into success!"
+  }
+};
 
 const getCalendarData = async (req, res) => {
   try {
     const month = parseInt(req.query.month);
     const year = parseInt(req.query.year);
 
-    let startDate, endDate;
-    
-    if (month && year) {
-      startDate = new Date(year, month - 1, 1);
-      endDate = new Date(year, month, 0);
-    } else {
-      // Default to current month
-      const now = new Date();
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    }
-
-    const entries = await DayEntry.find({
-      date: { $gte: startDate, $lte: endDate }
-    }).populate('targets.goalId');
-
-    const calendarData = {};
-    
-    entries.forEach(entry => {
-      const dateKey = moment(entry.date).format('YYYY-MM-DD');
-      const stats = entry.completionStats;
-      
-      calendarData[dateKey] = {
-        date: dateKey,
-        completed: stats.completed,
-        total: stats.total,
-        completionRate: stats.completionRate,
-        targets: entry.targets.map(target => ({
-          id: target.goalId ? target.goalId._id.toString() : target.goalId,
-          title: target.title,
-          completed: target.completed,
-          category: target.category,
-          completedAt: target.completedAt
-        })),
-        reflection: entry.reflection,
-        mood: entry.mood,
-        highlights: entry.highlights.map(h => h.text),
-        motivationalMessage: entry.motivationalMessage
-      };
+    // For demo, return all mock data regardless of month/year
+    res.json({
+      calendarData: mockCalendarData,
+      message: "📅 Calendar loaded! Your journey story is beautiful!",
+      totalDays: Object.keys(mockCalendarData).length,
+      averageCompletion: Math.round(
+        Object.values(mockCalendarData).reduce((sum, day) => sum + day.completionRate, 0) / 
+        Object.keys(mockCalendarData).length
+      ),
+      requestedPeriod: month && year ? `${year}-${month.toString().padStart(2, '0')}` : 'current'
     });
-
-    res.json(calendarData);
   } catch (error) {
     console.error('Calendar data error:', error);
     res.status(500).json({ error: 'Failed to fetch calendar data' });
@@ -59,47 +87,37 @@ const getDayData = async (req, res) => {
   try {
     const { date } = req.params;
     
-    const dayEntry = await DayEntry.getOrCreateDayEntry(date);
-    await dayEntry.populate('targets.goalId');
-
-    if (!dayEntry) {
-      return res.status(404).json({ error: 'Day data not found' });
+    const dayData = mockCalendarData[date];
+    if (!dayData) {
+      // Create a basic day entry for dates not in mock data
+      const basicDayData = {
+        date: date,
+        completed: 0,
+        total: 3,
+        completionRate: 0,
+        targets: [
+          { id: "1", title: "Write 500 words", completed: false, category: "Creative" },
+          { id: "2", title: "Study for 2 hours", completed: false, category: "Learning" },
+          { id: "3", title: "Exercise 30 minutes", completed: false, category: "Health" }
+        ],
+        reflection: "",
+        mood: "okay",
+        highlights: [],
+        motivationalMessage: "🌱 Every day is a new opportunity to grow. You've got this!"
+      };
+      
+      return res.json({
+        dayData: basicDayData,
+        message: "📝 New day entry created! Ready to make it amazing!",
+        isNewDay: true
+      });
     }
 
-    const stats = dayEntry.completionStats;
-    
-    // Generate motivational message if not exists
-    if (!dayEntry.motivationalMessage) {
-      dayEntry.motivationalMessage = DayEntry.getMotivationalMessage(
-        stats.completionRate, 
-        dayEntry.mood
-      );
-      await dayEntry.save();
-    }
-
-    const responseData = {
-      date: moment(dayEntry.date).format('YYYY-MM-DD'),
-      completed: stats.completed,
-      total: stats.total,
-      completionRate: stats.completionRate,
-      targets: dayEntry.targets.map(target => ({
-        id: target.goalId ? target.goalId._id.toString() : target.goalId,
-        title: target.title,
-        completed: target.completed,
-        category: target.category,
-        completedAt: target.completedAt,
-        notes: target.notes
-      })),
-      reflection: dayEntry.reflection,
-      mood: dayEntry.mood,
-      highlights: dayEntry.highlights.map(h => ({
-        text: h.text,
-        createdAt: h.createdAt
-      })),
-      motivationalMessage: dayEntry.motivationalMessage
-    };
-
-    res.json(responseData);
+    res.json({
+      dayData: dayData,
+      message: "📖 Day data loaded! Your progress story continues!",
+      isNewDay: false
+    });
   } catch (error) {
     console.error('Get day data error:', error);
     res.status(500).json({ error: 'Failed to fetch day data' });
@@ -115,10 +133,19 @@ const saveReflection = async (req, res) => {
       return res.status(400).json({ error: 'Reflection is required' });
     }
 
-    const dayEntry = await DayEntry.getOrCreateDayEntry(date);
-    await dayEntry.saveReflection(reflection.trim());
+    // Update mock data
+    if (!mockCalendarData[date]) {
+      mockCalendarData[date] = {
+        date,
+        completed: 0,
+        total: 3,
+        targets: [],
+        highlights: []
+      };
+    }
 
-    // Generate encouraging message for reflection
+    mockCalendarData[date].reflection = reflection.trim();
+
     const encouragementMessages = [
       "📝 Beautiful reflection! Self-awareness is the first step to growth!",
       "✨ Thank you for taking time to reflect. This practice will serve you well!",
@@ -129,18 +156,11 @@ const saveReflection = async (req, res) => {
 
     const encouragementMessage = encouragementMessages[Math.floor(Math.random() * encouragementMessages.length)];
 
-    const stats = dayEntry.completionStats;
-    const responseData = {
-      date: moment(dayEntry.date).format('YYYY-MM-DD'),
-      completed: stats.completed,
-      total: stats.total,
-      reflection: dayEntry.reflection,
-      mood: dayEntry.mood,
-      highlights: dayEntry.highlights.map(h => h.text),
-      encouragementMessage
-    };
-
-    res.json(responseData);
+    res.json({
+      dayData: mockCalendarData[date],
+      encouragementMessage,
+      message: "💭 Reflection saved! Your insights are valuable!"
+    });
   } catch (error) {
     console.error('Save reflection error:', error);
     res.status(500).json({ error: 'Failed to save reflection' });
@@ -157,15 +177,20 @@ const updateMood = async (req, res) => {
       return res.status(400).json({ error: 'Valid mood is required' });
     }
 
-    const dayEntry = await DayEntry.getOrCreateDayEntry(date);
-    await dayEntry.updateMood(mood);
+    // Update mock data
+    if (!mockCalendarData[date]) {
+      mockCalendarData[date] = {
+        date,
+        completed: 0,
+        total: 3,
+        targets: [],
+        highlights: []
+      };
+    }
 
-    // Update motivational message based on new mood
-    const stats = dayEntry.completionStats;
-    dayEntry.motivationalMessage = DayEntry.getMotivationalMessage(stats.completionRate, mood);
-    await dayEntry.save();
+    mockCalendarData[date].mood = mood;
 
-    // Generate mood-specific encouragement
+    // Generate mood-specific messages
     const moodMessages = {
       excellent: [
         "🌟 Wonderful! Your positive energy is contagious!",
@@ -196,18 +221,11 @@ const updateMood = async (req, res) => {
 
     const encouragementMessage = moodMessages[mood][Math.floor(Math.random() * moodMessages[mood].length)];
 
-    const responseData = {
-      date: moment(dayEntry.date).format('YYYY-MM-DD'),
-      completed: stats.completed,
-      total: stats.total,
-      reflection: dayEntry.reflection,
-      mood: dayEntry.mood,
-      highlights: dayEntry.highlights.map(h => h.text),
-      motivationalMessage: dayEntry.motivationalMessage,
-      encouragementMessage
-    };
-
-    res.json(responseData);
+    res.json({
+      dayData: mockCalendarData[date],
+      encouragementMessage,
+      message: "💝 Mood updated! Thank you for sharing how you feel!"
+    });
   } catch (error) {
     console.error('Update mood error:', error);
     res.status(500).json({ error: 'Failed to update mood' });
@@ -223,10 +241,23 @@ const addHighlight = async (req, res) => {
       return res.status(400).json({ error: 'Highlight is required' });
     }
 
-    const dayEntry = await DayEntry.getOrCreateDayEntry(date);
-    await dayEntry.addHighlight(highlight.trim());
+    // Update mock data
+    if (!mockCalendarData[date]) {
+      mockCalendarData[date] = {
+        date,
+        completed: 0,
+        total: 3,
+        targets: [],
+        highlights: []
+      };
+    }
 
-    // Generate encouraging message for adding highlights
+    if (!mockCalendarData[date].highlights) {
+      mockCalendarData[date].highlights = [];
+    }
+
+    mockCalendarData[date].highlights.push(highlight.trim());
+
     const encouragementMessages = [
       "✨ Love this highlight! Celebrating the good moments is so important!",
       "🌟 What a beautiful moment to capture! You're practicing gratitude!",
@@ -237,38 +268,20 @@ const addHighlight = async (req, res) => {
 
     const encouragementMessage = encouragementMessages[Math.floor(Math.random() * encouragementMessages.length)];
 
-    const stats = dayEntry.completionStats;
-    const responseData = {
-      date: moment(dayEntry.date).format('YYYY-MM-DD'),
-      completed: stats.completed,
-      total: stats.total,
-      reflection: dayEntry.reflection,
-      mood: dayEntry.mood,
-      highlights: dayEntry.highlights.map(h => ({
-        text: h.text,
-        createdAt: h.createdAt
-      })),
-      encouragementMessage
-    };
-
-    res.json(responseData);
+    res.json({
+      dayData: mockCalendarData[date],
+      encouragementMessage,
+      message: "🌟 Highlight added! These moments matter so much!"
+    });
   } catch (error) {
     console.error('Add highlight error:', error);
     res.status(500).json({ error: 'Failed to add highlight' });
   }
 };
 
-// Additional endpoint to get mood insights
 const getMoodInsights = async (req, res) => {
   try {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const entries = await DayEntry.find({
-      date: { $gte: thirtyDaysAgo },
-      mood: { $exists: true }
-    }).sort({ date: -1 });
-
+    // Calculate mood distribution from mock data
     const moodCounts = {
       excellent: 0,
       good: 0,
@@ -277,20 +290,21 @@ const getMoodInsights = async (req, res) => {
       challenging: 0
     };
 
-    entries.forEach(entry => {
-      if (entry.mood) {
-        moodCounts[entry.mood]++;
+    const daysWithMood = Object.values(mockCalendarData).filter(day => day.mood);
+    
+    daysWithMood.forEach(day => {
+      if (day.mood && moodCounts[day.mood] !== undefined) {
+        moodCounts[day.mood]++;
       }
     });
 
-    const totalDays = entries.length;
+    const totalDays = daysWithMood.length;
     const moodDistribution = {};
     
     Object.keys(moodCounts).forEach(mood => {
       moodDistribution[mood] = totalDays > 0 ? Math.round((moodCounts[mood] / totalDays) * 100) : 0;
     });
 
-    // Generate mood insight
     const positivePercentage = moodDistribution.excellent + moodDistribution.good;
     let moodInsight = "";
     
@@ -306,10 +320,14 @@ const getMoodInsights = async (req, res) => {
       moodDistribution,
       totalDaysTracked: totalDays,
       moodInsight,
-      recentMoods: entries.slice(0, 7).map(entry => ({
-        date: moment(entry.date).format('YYYY-MM-DD'),
-        mood: entry.mood
-      }))
+      recentMoods: Object.values(mockCalendarData)
+        .filter(day => day.mood)
+        .slice(0, 7)
+        .map(day => ({
+          date: day.date,
+          mood: day.mood
+        })),
+      message: "😊 Mood insights loaded! Understanding your patterns helps you grow!"
     });
 
   } catch (error) {

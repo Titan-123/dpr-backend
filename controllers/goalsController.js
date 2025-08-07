@@ -1,26 +1,71 @@
-const Goal = require('../models/Goal');
-const Achievement = require('../models/Achievement');
+// Demo version with mock data - no MongoDB required
+let mockGoals = [
+  {
+    id: "1",
+    title: "Write 500 words",
+    description: "Creative writing practice to develop my storytelling skills",
+    type: "daily",
+    category: "Creative",
+    target: "500 words",
+    streak: 5,
+    bestStreak: 12,
+    isActive: true,
+    createdAt: "2024-01-01T00:00:00Z",
+    completionRate: 85
+  },
+  {
+    id: "2",
+    title: "Study programming",
+    description: "Focus on JavaScript fundamentals and practice coding challenges",
+    type: "daily", 
+    category: "Learning",
+    target: "2 hours",
+    streak: 12,
+    bestStreak: 18,
+    isActive: true,
+    createdAt: "2024-01-02T00:00:00Z",
+    completionRate: 92
+  },
+  {
+    id: "3",
+    title: "Exercise routine",
+    description: "Morning workout to stay healthy and energized",
+    type: "daily",
+    category: "Health", 
+    target: "30 minutes",
+    streak: 3,
+    bestStreak: 15,
+    isActive: true,
+    createdAt: "2024-01-05T00:00:00Z",
+    completionRate: 78
+  },
+  {
+    id: "4",
+    title: "Read books",
+    description: "Expand knowledge and enjoy fiction",
+    type: "weekly",
+    category: "Learning",
+    target: "3 books per month",
+    streak: 2,
+    bestStreak: 6,
+    isActive: true,
+    createdAt: "2024-01-01T00:00:00Z",
+    completionRate: 88
+  }
+];
 
 const getGoals = async (req, res) => {
   try {
-    const goals = await Goal.find({ isActive: true })
-      .sort({ createdAt: -1 });
-
-    const formattedGoals = goals.map(goal => ({
-      id: goal._id.toString(),
-      title: goal.title,
-      description: goal.description,
-      type: goal.type,
-      category: goal.category,
-      target: goal.target,
-      streak: goal.streak,
-      bestStreak: goal.bestStreak,
-      isActive: goal.isActive,
-      createdAt: goal.createdAt.toISOString(),
-      completionRate: goal.completionRate
-    }));
-
-    res.json(formattedGoals);
+    const activeGoals = mockGoals.filter(goal => goal.isActive);
+    
+    res.json({
+      goals: activeGoals,
+      message: "🎯 Goals loaded successfully! Ready to crush your targets!",
+      totalGoals: activeGoals.length,
+      averageCompletionRate: Math.round(
+        activeGoals.reduce((sum, goal) => sum + goal.completionRate, 0) / activeGoals.length
+      )
+    });
   } catch (error) {
     console.error('Get goals error:', error);
     res.status(500).json({ error: 'Failed to fetch goals' });
@@ -46,8 +91,9 @@ const createGoal = async (req, res) => {
       return res.status(400).json({ error: 'Invalid category' });
     }
 
-    // Create the goal
-    const newGoal = new Goal({
+    // Create new goal
+    const newGoal = {
+      id: Date.now().toString(),
       title: title.trim(),
       description: description.trim(),
       type,
@@ -55,23 +101,14 @@ const createGoal = async (req, res) => {
       target: target.trim(),
       streak: 0,
       bestStreak: 0,
-      isActive: true
-    });
-
-    const savedGoal = await newGoal.save();
-
-    // Check for achievement (first goal, milestone goals, etc.)
-    const totalGoals = await Goal.countDocuments({ isActive: true });
-    const stats = {
-      totalGoals,
-      currentStreak: 0,
-      todayCompletion: 0,
-      weeklyCompletion: 0
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      completionRate: 0
     };
 
-    const newAchievements = await Achievement.checkAndAwardAchievements(null, stats);
+    mockGoals.push(newGoal);
 
-    // Generate encouraging message for goal creation
+    // Generate encouraging message
     const encouragementMessages = [
       "🌱 Amazing! You've planted the seed for a new habit! Let's watch it grow!",
       "🎯 Perfect! You're setting yourself up for success! I believe in you!",
@@ -82,28 +119,11 @@ const createGoal = async (req, res) => {
 
     const encouragementMessage = encouragementMessages[Math.floor(Math.random() * encouragementMessages.length)];
 
-    const responseGoal = {
-      id: savedGoal._id.toString(),
-      title: savedGoal.title,
-      description: savedGoal.description,
-      type: savedGoal.type,
-      category: savedGoal.category,
-      target: savedGoal.target,
-      streak: savedGoal.streak,
-      bestStreak: savedGoal.bestStreak,
-      isActive: savedGoal.isActive,
-      createdAt: savedGoal.createdAt.toISOString()
-    };
-
     res.status(201).json({
-      goal: responseGoal,
+      goal: newGoal,
       encouragementMessage,
-      newAchievements: newAchievements.map(a => ({
-        id: a._id.toString(),
-        title: a.title,
-        description: a.description,
-        icon: a.icon
-      }))
+      message: "🎉 Goal created successfully! Time to make it happen!",
+      totalGoals: mockGoals.filter(g => g.isActive).length
     });
 
   } catch (error) {
@@ -117,39 +137,21 @@ const updateGoal = async (req, res) => {
     const { goalId } = req.params;
     const updates = req.body;
 
-    // Find the goal
-    const goal = await Goal.findById(goalId);
-    if (!goal) {
+    const goalIndex = mockGoals.findIndex(g => g.id === goalId);
+    if (goalIndex === -1) {
       return res.status(404).json({ error: 'Goal not found' });
-    }
-
-    // Validate updates
-    if (updates.type) {
-      const validTypes = ['daily', 'weekly', 'monthly'];
-      if (!validTypes.includes(updates.type)) {
-        return res.status(400).json({ error: 'Invalid goal type' });
-      }
-    }
-
-    if (updates.category) {
-      const validCategories = ['Creative', 'Learning', 'Health', 'Work', 'Personal', 'Social'];
-      if (!validCategories.includes(updates.category)) {
-        return res.status(400).json({ error: 'Invalid category' });
-      }
     }
 
     // Apply updates
     Object.keys(updates).forEach(key => {
-      if (key !== 'id' && key !== '_id' && key !== 'createdAt' && key !== 'updatedAt') {
+      if (key !== 'id' && key !== 'createdAt') {
         if (typeof updates[key] === 'string') {
-          goal[key] = updates[key].trim();
+          mockGoals[goalIndex][key] = updates[key].trim();
         } else {
-          goal[key] = updates[key];
+          mockGoals[goalIndex][key] = updates[key];
         }
       }
     });
-
-    const updatedGoal = await goal.save();
 
     const encouragementMessages = [
       "✨ Great! You're fine-tuning your path to success!",
@@ -160,22 +162,10 @@ const updateGoal = async (req, res) => {
 
     const encouragementMessage = encouragementMessages[Math.floor(Math.random() * encouragementMessages.length)];
 
-    const responseGoal = {
-      id: updatedGoal._id.toString(),
-      title: updatedGoal.title,
-      description: updatedGoal.description,
-      type: updatedGoal.type,
-      category: updatedGoal.category,
-      target: updatedGoal.target,
-      streak: updatedGoal.streak,
-      bestStreak: updatedGoal.bestStreak,
-      isActive: updatedGoal.isActive,
-      createdAt: updatedGoal.createdAt.toISOString()
-    };
-
     res.json({
-      goal: responseGoal,
-      encouragementMessage
+      goal: mockGoals[goalIndex],
+      encouragementMessage,
+      message: "🔄 Goal updated successfully! Keep refining your journey!"
     });
 
   } catch (error) {
@@ -188,14 +178,13 @@ const deleteGoal = async (req, res) => {
   try {
     const { goalId } = req.params;
 
-    const goal = await Goal.findById(goalId);
-    if (!goal) {
+    const goalIndex = mockGoals.findIndex(g => g.id === goalId);
+    if (goalIndex === -1) {
       return res.status(404).json({ error: 'Goal not found' });
     }
 
     // Soft delete by marking as inactive
-    goal.isActive = false;
-    await goal.save();
+    mockGoals[goalIndex].isActive = false;
 
     const encouragementMessages = [
       "🌈 It's okay to let go of goals that no longer serve you. You're making space for new growth!",
@@ -208,7 +197,8 @@ const deleteGoal = async (req, res) => {
 
     res.json({
       message: 'Goal archived successfully',
-      encouragementMessage
+      encouragementMessage,
+      archivedGoal: mockGoals[goalIndex].title
     });
 
   } catch (error) {
@@ -221,16 +211,15 @@ const toggleGoalStatus = async (req, res) => {
   try {
     const { goalId } = req.params;
 
-    const goal = await Goal.findById(goalId);
-    if (!goal) {
+    const goalIndex = mockGoals.findIndex(g => g.id === goalId);
+    if (goalIndex === -1) {
       return res.status(404).json({ error: 'Goal not found' });
     }
 
-    goal.isActive = !goal.isActive;
-    const updatedGoal = await goal.save();
+    mockGoals[goalIndex].isActive = !mockGoals[goalIndex].isActive;
 
     let encouragementMessage;
-    if (goal.isActive) {
+    if (mockGoals[goalIndex].isActive) {
       const messages = [
         "🎉 Welcome back! Ready to crush this goal again!",
         "⚡ Reactivated! Let's build on your previous progress!",
@@ -248,22 +237,10 @@ const toggleGoalStatus = async (req, res) => {
       encouragementMessage = messages[Math.floor(Math.random() * messages.length)];
     }
 
-    const responseGoal = {
-      id: updatedGoal._id.toString(),
-      title: updatedGoal.title,
-      description: updatedGoal.description,
-      type: updatedGoal.type,
-      category: updatedGoal.category,
-      target: updatedGoal.target,
-      streak: updatedGoal.streak,
-      bestStreak: updatedGoal.bestStreak,
-      isActive: updatedGoal.isActive,
-      createdAt: updatedGoal.createdAt.toISOString()
-    };
-
     res.json({
-      goal: responseGoal,
-      encouragementMessage
+      goal: mockGoals[goalIndex],
+      encouragementMessage,
+      message: `🔄 Goal ${mockGoals[goalIndex].isActive ? 'activated' : 'paused'} successfully!`
     });
 
   } catch (error) {
